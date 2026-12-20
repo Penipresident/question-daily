@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>れんらくちょうメーカー（フェーズ1）</title>
+  <style>
+    :root {
+      --bg: #fff9f5;
+      --card: #ffffff;
+      --ink: #3d3535;
+      --muted: #7c7171;
+      --peach: #ffd8c2;
+      --mint: #c9efe2;
+      --mint-ink: #1f5c49;
+      --lavender: #ebe4ff;
+      --lavender-ink: #3d2e6b;
+      --border: #f0e3dc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .sub { font-size: 0.85rem; color: var(--muted); margin: 2px 0 0; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.gemini {
+      background: var(--lavender);
+      color: var(--lavender-ink);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .q-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(180, 140, 120, 0.06);
+    }
+    .q-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--lavender);
+      color: #4b3f72;
+    }
+    .badge.peach { background: var(--peach); color: #6e3d24; }
+    .q-text { font-weight: 600; font-size: 0.95rem; margin: 0 0 8px; }
+    textarea {
+      width: 100%;
+      min-height: 58px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: #fffdfb;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--mint); border-color: transparent; }
+    .phase2-box {
+      margin-top: 24px;
+      background: #f7f4ff;
+      border: 1px solid #dfd6fa;
+      border-radius: 20px;
+      padding: 18px;
+    }
+    .phase2-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .prompt-preview {
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      background: #ffffff;
+      border: 1px solid #e7e0fb;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 12px 0 10px;
+      color: var(--ink);
+    }
+    .toast { font-size: 0.82rem; color: var(--mint-ink); min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>れんらくちょうメーカー</h1>
+        <p class="sub">フェーズ1：書ける5問だけメモ → フェーズ2：Geminiに貼るプロンプトをコピー</p>
+      </div>
+      <div class="toolbar">
+        <button id="shuffleQ" type="button">質問を少し変える</button>
+        <button id="clearAll" type="button">クリア</button>
+      </div>
+    </header>
+
+    <main id="questions"></main>
+
+    <section class="phase2-box">
+      <div class="phase2-head">
+        <strong>フェーズ2：Gemini用プロンプト</strong>
+        <button id="copyPromptBtn" class="gemini" type="button">Geminiに投げるプロンプトをコピー</button>
+      </div>
+      <div id="promptPreview" class="prompt-preview">上の質問にいくつかメモを入力すると、Geminiに貼り付けるプロンプトがここに作られます。</div>
+      <div id="toast" class="toast"></div>
+    </section>
+  </div>
+
+  <script>
+    const QUESTION_BANK = [
+      {
+        cat: "五感・反応",
+        peach: true,
+        variants: [
+          "今日いちばん「おいしい！」「いい顔！」になった瞬間は？",
+          "食事やおやつで一番盛り上がったのは？",
+          "最近ハマっている遊び・音・しぐさは？"
+        ]
+      },
+      {
+        cat: "差分・変化",
+        peach: false,
+        variants: [
+          "昨日（先週）と少しだけ違ったことは？",
+          "前よりスムーズにできたことや、自分でやろうとしたことは？",
+          "疲れが出やすい時間帯や、気持ちの切り替えに時間がかかった場面は？"
+        ]
+      },
+      {
+        cat: "場所・人・注視",
+        peach: true,
+        variants: [
+          "どこに行って、誰と（何と）出会った？",
+          "道中で声をかけたり、気にしたりしていた相手は？",
+          "家の中・お出かけ先で、ずっと触っていたもの・見ていたものは？"
+        ]
+      },
+      {
+        cat: "親の視点",
+        peach: false,
+        variants: [
+          "親から見て「面白いな」「成長したな」と思った一言・行動は？",
+          "思わず笑ってしまった名言やリアクションは？",
+          "帰ってきて最初に報告してきたことは？"
+        ]
+      },
+      {
+        cat: "引き継ぎ・リズム",
+        peach: false,
+        variants: [
+          "明日・園で気をつけて見てほしいこと・共有しておきたいことは？",
+          "朝の様子で「少し眠そう」「元気いっぱい」など補足したいことは？",
+          "眠る前・お風呂タイムの空気はどうだった？"
+        ]
+      }
+    ];
+
+    const state = {
+      qIdx: QUESTION_BANK.map((_, i) => i % 3),
+      values: QUESTION_BANK.map(() => "")
+    };
+
+    const qContainer = document.getElementById("questions");
+    const promptPreview = document.getElementById("promptPreview");
+    const toastEl = document.getElementById("toast");
+
+    function getFilledEntries() {
+      return QUESTION_BANK
+        .map((q, i) => ({
+          question: q.variants[state.qIdx[i] % q.variants.length],
+          answer: state.values[i].trim()
+        }))
+        .filter((item) => item.answer.length > 0);
+    }
+
+    function buildPhase2Prompt() {
+      const entries = getFilledEntries();
+      if (!entries.length) return "";
+      const memoLines = entries.map((e) => `- ${e.question} → ${e.answer}`).join("\n");
+      return [
+        "以下のメモをもとに、保育園の先生に伝える連絡帳（上の子向け）を作成してください。",
+        "・文字数目安：100〜180文字程度",
+        "・事実と子どもの様子が伝わる自然な敬語・丁寧語にする",
+        "・定型的な結びの挨拶（「明日も元気に〜」「いつもありがとうございます」等）は付けない",
+        "・末尾は必ず「16時母」にする",
+        "・本文のみを出力する",
+        "",
+        "【メモ】",
+        memoLines
+      ].join("\n");
+    }
+
+    function renderQuestions() {
+      qContainer.innerHTML = "";
+      QUESTION_BANK.forEach((q, i) => {
+        const card = document.createElement("div");
+        card.className = "q-card";
+        card.innerHTML = `
+          <div class="q-meta">
+            <span class="badge ${q.peach ? "peach" : ""}">0${i + 1} · ${q.cat}</span>
+          </div>
+          <p class="q-text">${q.variants[state.qIdx[i] % q.variants.length]}</p>
+          <textarea data-idx="${i}" placeholder="書けるものだけでOK（空欄は除外されます）">${state.values[i]}</textarea>
+        `;
+        qContainer.appendChild(card);
+      });
+
+      qContainer.querySelectorAll("textarea").forEach((ta) => {
+        ta.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          state.values[idx] = e.target.value;
+          renderPrompt();
+        });
+      });
+    }
+
+    function renderPrompt() {
+      const prompt = buildPhase2Prompt();
+      promptPreview.textContent = prompt || "上の質問にいくつかメモを入力すると、Geminiに貼り付けるプロンプトがここに作られます。";
+    }
+
+    document.getElementById("shuffleQ").addEventListener("click", () => {
+      state.qIdx = state.qIdx.map((n) => n + 1);
+      renderQuestions();
+      renderPrompt();
+    });
+
+    document.getElementById("clearAll").addEventListener("click", () => {
+      state.values = QUESTION_BANK.map(() => "");
+      renderQuestions();
+      renderPrompt();
+      toastEl.textContent = "入力をクリアしました。";
+    });
+
+    document.getElementById("copyPromptBtn").addEventListener("click", async () => {
+      const prompt = buildPhase2Prompt();
+      if (!prompt) {
+        toastEl.textContent = "先にどれか1つメモを入力してください。";
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(prompt);
+        toastEl.textContent = "コピーしました。Geminiアプリにそのまま貼り付けてください。";
+      } catch {
+        toastEl.textContent = "コピーに失敗しました。枠内のテキストを選択してコピーしてください。";
+      }
+    });
+
+    renderQuestions();
+    renderPrompt();
+  </script>
+</body>
+</html>
